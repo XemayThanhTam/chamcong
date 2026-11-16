@@ -647,7 +647,6 @@ function dongPhep(xin) {
   var t = 'Phép tháng ' + ky.slice(5) + '/' + ky.slice(0, 4) + ': <b>còn ' + so(p.conLai) + ' / ' + so(p.quota) + ' ngày</b>' +
     (p.daDuyet || p.choDuyet ? ' (đã duyệt ' + so(p.daDuyet) + (p.choDuyet ? ' · đang chờ duyệt ' + so(p.choDuyet) : '') + ')' : '');
   if (xin > p.conLai + 0.001) t += '<br><b style="color:var(--rd)">Vượt số phép còn lại ' + so(Math.round((xin - p.conLai) * 100) / 100) + ' ngày.</b> Phần vượt tạo đơn "Nghỉ không lương".';
-  else if (xin > 0) t += '<br>Sau đơn này còn <b>' + so(Math.round((p.conLai - xin) * 100) / 100) + ' ngày</b> phép.';
   return t;
 }
 function capNhatForm() {
