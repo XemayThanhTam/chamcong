@@ -635,6 +635,21 @@ function buoiTuGio(tg, dg) {
 function gioPhut(p) { var h = Math.floor(p / 60), m = p % 60; return (h ? h + ' giờ' : '') + (m ? (h ? ' ' : '') + m + ' phút' : '') || '0 phút'; }
 function chonLoai(l) { S.form.loai = l; capNhatForm(); }
 function chonHT(h) { S.form.ht = h; $('htCK').classList.toggle('on', h === 'Chuyển khoản'); $('htTM').classList.toggle('on', h === 'Tiền mặt'); $('fTKBox').style.display = h === 'Chuyển khoản' ? 'block' : 'none'; }
+/* Số ngày phép còn lại của tháng đang chọn (lấy từ máy chủ, nhớ tạm theo tháng) */
+function dongPhep(xin) {
+  S.phep = S.phep || {};
+  var ky = ($('fTu').value || '').slice(0, 7); if (!ky) return '';
+  var p = S.phep[ky];
+  if (!p) {
+    if (!S.phepDangTai) { S.phepDangTai = ky; call('phepConLai', { ky: ky }, true).then(function (r) { (S.phep = S.phep || {})[ky] = r; S.phepDangTai = ''; if ($('fTong') && S.form.loai === LOAI.PHEP) capNhatForm(); }).catch(function () { S.phepDangTai = ''; }); }
+    return 'Đang kiểm tra số ngày phép còn lại…';
+  }
+  var t = 'Phép tháng ' + ky.slice(5) + '/' + ky.slice(0, 4) + ': <b>còn ' + so(p.conLai) + ' / ' + so(p.quota) + ' ngày</b>' +
+    (p.daDuyet || p.choDuyet ? ' (đã duyệt ' + so(p.daDuyet) + (p.choDuyet ? ' · đang chờ duyệt ' + so(p.choDuyet) : '') + ')' : '');
+  if (xin > p.conLai + 0.001) t += '<br><b style="color:var(--rd)">Vượt số phép còn lại ' + so(Math.round((xin - p.conLai) * 100) / 100) + ' ngày.</b> Phần vượt tạo đơn "Nghỉ không lương".';
+  else if (xin > 0) t += '<br>Sau đơn này còn <b>' + so(Math.round((p.conLai - xin) * 100) / 100) + ' ngày</b> phép.';
+  return t;
+}
 function capNhatForm() {
   var l = S.form.loai, ds = [[LOAI.PHEP, S.init.phepThang + ' ngày/tháng · có lương'], [LOAI.KL, 'Trừ công · cần ảnh'], [LOAI.MUA, 'Miễn phạt đi muộn · cần ảnh'], [LOAI.BU, 'Lễ, công tác, đặc biệt'], [LOAI.UNG, '']];
   $('chips').innerHTML = ds.map(function (x) { return '<button class="' + (x[0] === l ? 'on' : '') + '" onclick="chonLoai(\'' + x[0] + '\')">' + x[0] + (x[1] ? '<small>' + x[1] + '</small>' : '') + '</button>'; }).join('');
@@ -657,7 +672,7 @@ function capNhatForm() {
       var soN = ($('fTu').value && $('fDen').value && $('fDen').value >= $('fTu').value) ? Math.round((new Date($('fDen').value) - new Date($('fTu').value)) / 864e5) + 1 : 0;
       tong.innerHTML = 'Tổng: <b>' + soN + ' ngày</b> (nhiều ngày tính nguyên ngày; nghỉ lẻ giờ thì tạo đơn riêng cho ngày đó)';
     }
-    if (l === LOAI.PHEP) tong.innerHTML += '<br>Thời gian nghỉ được trừ vào ' + S.init.phepThang + ' ngày phép của tháng.';
+    if (l === LOAI.PHEP) tong.innerHTML += '<br>' + dongPhep(motNgay ? (b && b.phut ? b.ngay : 0) : soN);
     else if (l === LOAI.KL) tong.innerHTML += '<br>Thời gian nghỉ không được tính công.';
     else tong.innerHTML += '<br>Thời gian này được tính công. Đã có đơn nghỉ buổi sáng thì chọn bù từ 13:00.';
     tong.style.display = 'block';
@@ -719,6 +734,7 @@ function guiDon() {
   $('fGui').disabled = true;
   call('taoDon', d).then(function (r) {
     if (d.soTK) { S.init.tk = { nganHang: d.nganHang, soTK: d.soTK, chuTK: d.chuTK }; luuCacheInit(); }
+    S.phep = {};
     dongModal(); toast('Đã gửi đơn · chờ ' + r.nguoiDuyet + ' duyệt'); S.donTab = 'toi'; if (S.tab === 'don') veDon(); })
     .catch(function (e) { $('fGui').disabled = false; $('fMsg').innerHTML = '<div class="msg er">' + esc(e.message) + '</div>'; });
 }
