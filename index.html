@@ -345,7 +345,17 @@ function chamCong(trang) {
   msg.innerHTML = '<div class="msg wn">' + (gpsSan() ? 'Đang gửi chấm công…' : 'Đang lấy vị trí GPS…') + '</div>';
   layViTri(function (f) {
     msg.innerHTML = '<div class="msg wn">Đang gửi chấm công…</div>';
-    call('chamCong', { lat: f.lat, lng: f.lng, acc: f.acc, deviceId: maThietBi(), ua: navigator.userAgent }).then(function (r) {
+    var guiCham = function (lan) {
+      return call('chamCong', { lat: f.lat, lng: f.lng, acc: f.acc, deviceId: maThietBi(), ua: navigator.userAgent }).catch(function (e) {
+        // Máy chủ bận / quá nhiều người cùng lúc: tự gửi lại tối đa 3 lần, không bắt nhân sự bấm lại
+        if (lan < 3 && /bận|khóa|lock|simultaneous|đồng thời|phản hồi lỗi/i.test(e.message || '')) {
+          msg.innerHTML = '<div class="msg wn">Máy chủ đang đông người chấm, đang tự gửi lại (lần ' + (lan + 1) + ')…</div>';
+          return new Promise(function (ok) { setTimeout(ok, 1500 + lan * 1500 + Math.random() * 1000); }).then(function () { return guiCham(lan + 1); });
+        }
+        throw e;
+      });
+    };
+    guiCham(0).then(function (r) {
       S.dangCham = false;
       var hn = S.init.homNay;
       S.chamMoi = S.chamMoi && S.chamMoi.ngay === hn.ngay ? S.chamMoi : { ngay: hn.ngay };
@@ -992,19 +1002,20 @@ var CH = { ds: [], loc: 'tat', tm: null };
 function batChuong() {
   $('bell').style.display = 'flex';
   if (CH.tm) return;
-  taiTB();
-  CH.tm = setInterval(function () { if (!document.hidden) taiTB(); }, 60000);   // 1 phút kiểm tra 1 lần khi đang mở app
+  setTimeout(taiTB, 15000);   // để lượt chấm công được ưu tiên lúc vừa mở app
+  CH.tm = setInterval(function () { if (!document.hidden) taiTB(); }, 180000);   // 3 phút kiểm tra 1 lần (có đơn mới đã có thông báo đẩy)
 }
 function tatChuong() {
   if (CH.tm) { clearInterval(CH.tm); CH.tm = null; }
   CH.ds = []; $('bell').style.display = 'none'; soChuong(0);
 }
-document.addEventListener('visibilitychange', function () { if (!document.hidden && CH.tm) taiTB(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden && CH.tm && Date.now() - (CH.lan || 0) > 60000) taiTB(); });
 function soChuong(n) {
   var b = $('bellBd'); b.textContent = n > 99 ? '99+' : n; b.style.display = n > 0 ? 'flex' : 'none';
 }
 function taiTB() {
-  if (!layPhien()) return;
+  if (!layPhien() || S.dangCham) return;
+  CH.lan = Date.now();
   goi('thongBao').then(function (t) {
     var j = JSON.parse(t); if (!j.ok) return;
     CH.ds = j.data.ds || [];
@@ -1072,7 +1083,7 @@ function veTB() {
   if (laIOS() && !daCaiManHinh()) { el.innerHTML = '<div class="card sm"><b>🔔 Muốn nhận thông báo?</b><br>Bấm nút Chia sẻ của Safari → <b>Thêm vào MH chính</b>, rồi mở app từ biểu tượng trên màn hình chính.</div>'; return; }
   if (!hoTroTB()) { el.innerHTML = ''; return; }
   if (Notification.permission === 'denied') { el.innerHTML = '<div class="card sm"><b>🔕 Thông báo đang bị chặn.</b><br>Vào Cài đặt điện thoại → Thông báo → cho phép app Chấm công.</div>'; return; }
-  if (daBatTB()) { el.innerHTML = '<div class="card sm row"><div class="sp">🔔 Đã bật thông báo</div><button class="btn o sm" onclick="thuTB()">Gửi thử</button></div>'; dangKyTB(true); return; }
+  if (daBatTB()) { el.innerHTML = '<div class="card sm row"><div class="sp">🔔 Đã bật thông báo</div><button class="btn o sm" onclick="thuTB()">Gửi thử</button></div>'; if (!TB.henDK) TB.henDK = setTimeout(function () { dangKyTB(true); }, 25000); return; }
   el.innerHTML = '<div class="card"><div class="b">🔔 Bật thông báo</div><div class="sm mu" style="margin:4px 0 10px">Nhận báo ngay khi có đơn cần duyệt, đơn được duyệt hoặc có phiếu lương.</div><button class="btn w" onclick="batTB()">Bật thông báo</button></div>';
 }
 function khoiTaoFB() {
@@ -1096,10 +1107,12 @@ function dangKyTB(imLang) {
     return navigator.serviceWorker.ready.then(function () { return m.getToken({ vapidKey: CFG.vapidKey, serviceWorkerRegistration: TB.swReg }); });
   }).then(function (tk) {
     if (!tk) throw new Error('Không lấy được mã thông báo.');
-    if (imLang && TB.daGui === tk) return;   // mỗi lần mở app gửi lại mã 1 lần → máy chủ luôn có mã đúng
+    if (imLang && TB.daGui === tk) return;
+    // Mã không đổi và đã gửi trong 3 ngày → không gọi máy chủ (giảm tải giờ cao điểm 8h)
+    if (imLang) { try { if (localStorage.getItem('tt_cc_tbtk') === tk && Date.now() - Number(localStorage.getItem('tt_cc_tbt') || 0) < 3 * 864e5) { TB.daGui = tk; return; } } catch (e) { } }
     return call('dangKyThongBao', { token: tk, ua: navigator.userAgent }, imLang).then(function () {
       TB.daGui = tk;
-      try { localStorage.setItem('tt_cc_tbtk', tk); localStorage.setItem('tt_cc_tb', S.init.me.ma); } catch (e) { }
+      try { localStorage.setItem('tt_cc_tbtk', tk); localStorage.setItem('tt_cc_tbt', String(Date.now())); localStorage.setItem('tt_cc_tb', S.init.me.ma); } catch (e) { }
     });
   }).catch(function (e) { if (!imLang) throw e; });
 }
