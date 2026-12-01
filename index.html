@@ -477,7 +477,7 @@ function xemNgay(i) {
   Array.prototype.forEach.call(document.querySelectorAll('.cal .d'), function (x) { x.classList.remove('sel'); });
   $('cd' + i).classList.add('sel');
   var n = S.lich.ngay[i], box = $('lichDay');
-  var TT = { du: 'Đủ công', muon: 'Đi muộn', phep: 'Nghỉ phép', 'khong-luong': 'Nghỉ không lương', vang: 'Vắng không đơn', thieu: 'Thiếu lượt chấm', 'dang-lam': 'Đang trong ca', 'chua-cham': 'Chưa chấm công', 'tuong-lai': 'Chưa đến ngày', 'chua-vao-lam': 'Trước ngày vào làm', bu: 'Bù công' };
+  var TT = { du: 'Đủ công', muon: 'Đi muộn', phep: 'Nghỉ phép', 'khong-luong': 'Nghỉ không lương', vang: 'Vắng không đơn', thieu: 'Thiếu lượt chấm', 'dang-lam': 'Đang trong ca', 'chua-cham': 'Chưa chấm công', 'tuong-lai': 'Chưa đến ngày', 'chua-vao-lam': 'Trước ngày vào làm', 'da-nghi': 'Đã nghỉ việc', bu: 'Bù công' };
   box.style.display = 'block';
   box.innerHTML = '<div class="b">' + thu(n.ngay) + ', ' + ngayVN(n.ngay) + '</div><dl class="kv">' +
     '<dt>Trạng thái</dt><dd>' + (TT[n.tt] || '') + '</dd>' +
