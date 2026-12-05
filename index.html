@@ -888,10 +888,16 @@ function qlBangLuong() {
   tai.then(function () { return call('bangLuong', { ky: S.blKy }); }).then(function (r) { S.bl = r; veBL(); })
     .catch(function (e) { $('qlBody').innerHTML = '<div class="card"><div class="msg er">' + esc(e.message) + '</div></div>'; });
 }
+function dsLocBL() {
+  var ds = (S.blNV || []).slice(), co = {};
+  ds.forEach(function (n) { co[n.ma] = 1; });
+  ((S.bl && S.bl.rows) || []).forEach(function (x) { if (!co[x.ma]) { co[x.ma] = 1; ds.push({ ma: x.ma, ten: x.ten, pb: 'Đã nghỉ việc' }); } });
+  return ds;
+}
 function blNhan() {
   var c = S.blChon;
-  if (!c.length) return 'Tất cả nhân sự (' + S.blNV.length + ')';
-  var ten = c.map(function (ma) { var n = S.blNV.filter(function (x) { return x.ma === ma; })[0]; return n ? n.ten : ma; });
+  if (!c.length) return 'Tất cả nhân sự (' + dsLocBL().length + ')';
+  var ten = c.map(function (ma) { var n = dsLocBL().filter(function (x) { return x.ma === ma; })[0]; return n ? n.ten : ma; });
   return ten.length <= 2 ? ten.join(', ') : ten.slice(0, 2).join(', ') + ' +' + (ten.length - 2);
 }
 function veBL() {
@@ -921,7 +927,7 @@ function veBL() {
 /* ---- Bộ lọc nhân sự cho bảng lương ---- */
 function moLocBL() {
   S.blTam = S.blChon.slice();
-  var pbs = []; S.blNV.forEach(function (n) { if (pbs.indexOf(n.pb) < 0) pbs.push(n.pb); });
+  var pbs = []; dsLocBL().forEach(function (n) { if (pbs.indexOf(n.pb) < 0) pbs.push(n.pb); });
   $('modal').innerHTML = '<div class="ov" onclick="if(event.target===this)dongModal()"><div class="sheet" style="max-width:520px">' +
     '<div class="row" style="margin-bottom:12px"><div class="sp b" style="font-size:18px">Chọn nhân viên</div><button class="btn gr sm" onclick="dongModal()">Đóng</button></div>' +
     '<div class="row" style="gap:8px;margin-bottom:10px"><select id="locPB" style="flex:1" onchange="veLocBL()"><option value="">Bộ phận</option>' +
@@ -933,7 +939,7 @@ function moLocBL() {
 }
 function locHienThi() {
   var q = boDau($('locQ').value.trim()), pb = $('locPB').value;
-  return S.blNV.filter(function (n) { return (!pb || n.pb === pb) && (!q || boDau(n.ten + ' ' + n.ma).indexOf(q) >= 0); });
+  return dsLocBL().filter(function (n) { return (!pb || n.pb === pb) && (!q || boDau(n.ten + ' ' + n.ma).indexOf(q) >= 0); });
 }
 function veLocBL() {
   var ds = locHienThi(), tam = S.blTam;
@@ -947,7 +953,7 @@ function veLocBL() {
 }
 function locNV(ma, on) { var i = S.blTam.indexOf(ma); if (on && i < 0) S.blTam.push(ma); if (!on && i >= 0) S.blTam.splice(i, 1); veLocBL(); }
 function locTatCa(on) { locHienThi().forEach(function (n) { var i = S.blTam.indexOf(n.ma); if (on && i < 0) S.blTam.push(n.ma); if (!on && i >= 0) S.blTam.splice(i, 1); }); veLocBL(); }
-function apLocBL() { S.blChon = S.blTam.length === S.blNV.length ? [] : S.blTam.slice(); dongModal(); veBL(); }
+function apLocBL() { S.blChon = S.blTam.length === dsLocBL().length ? [] : S.blTam.slice(); dongModal(); veBL(); }
 
 function blPham() { return S.blChon.length ? 'cho ' + S.blChon.length + ' nhân sự đã chọn' : 'cho tất cả nhân sự'; }
 function blTinh() {
